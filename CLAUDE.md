@@ -27,3 +27,29 @@ Also backlog (parked), qa (`qa` cards) and blocked (waiting for a person).
 | Agents | every lane on claude; Claude Code and Grok read the same `.claude/` skills, this file and the guard hooks |
 | Secrets | never read `.env` or key files; never write a key literal (guard hooks block both) |
 <!-- prz-factory:end -->
+
+## Informes al usuario (por tarjeta y por paso)
+
+El usuario quiere seguir el desarrollo de cada tarjeta paso a paso. Responde siempre en español.
+
+**Coordinador (`factory-run`) y agente del IDE.** Cada vez que una tarjeta termina un paso (spec, build,
+cada lente del review, merge, qa, o vuelve a building/blocked), además de la línea corta del evento,
+presenta un informe de ese paso. Lee lo que el worker dejó con `factory show <id> --json` (último
+comentario de handoff o verdict, historial, rama y diff con `git diff main...<rama> --stat`):
+
+```
+### #<id> <título> · <paso> (<lente si es review>) · <resultado: ✔ / ✖ / ⏸>
+- Qué se hizo: 2-4 frases en lenguaje llano.
+- Decisiones: qué se eligió y por qué (y lo que se descartó).
+- Cambios: ficheros tocados y líneas (+/-); commit o SHA revisado.
+- Pruebas: verify y tests nuevos, con su resultado.
+- Riesgos / hallazgos: lo que preocupa, o "ninguno".
+- Siguiente paso: a qué columna pasa y quién actúa (worker o tú).
+```
+
+Un informe por paso, en el momento en que ocurre; no los agrupes al final. Si el paso necesita tu
+aprobación (merge por persona, blocked), dilo en la primera línea del informe.
+
+**Workers (spec, build, review, merge, qa).** El texto de `factory handoff` y `factory verdict` debe
+traer esos mismos apartados (qué se hizo, decisiones, cambios, pruebas, riesgos), para que el
+coordinador pueda escribir el informe sin adivinar.
