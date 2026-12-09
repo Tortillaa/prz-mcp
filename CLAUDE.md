@@ -53,3 +53,11 @@ aprobación (merge por persona, blocked), dilo en la primera línea del informe.
 **Workers (spec, build, review, merge, qa).** El texto de `factory handoff` y `factory verdict` debe
 traer esos mismos apartados (qué se hizo, decisiones, cambios, pruebas, riesgos), para que el
 coordinador pueda escribir el informe sin adivinar.
+
+## Rama y PR antes del merge
+
+Cada tarjeta se ve en GitHub antes de llegar a `main`. Cuando una tarjeta pasa a `merge` (el panel
+completo aprobó), el coordinador ejecuta `factory pr <id> --json` antes de despachar al agente de
+merge, y pone el enlace del PR en el informe. El gate hace push de `main` tras cada merge
+(`github.pushBase: true`) y GitHub marca el PR como mergeado. Si `factory pr` falla, dilo en el
+informe y no despaches el merge hasta que el usuario decida.

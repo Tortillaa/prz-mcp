@@ -56,7 +56,7 @@
   "agents": {},
   "github": {
     "remote": "origin",
-    "pushBase": false,
-    "draft": true
+    "pushBase": true,
+    "draft": false
   }
 }
