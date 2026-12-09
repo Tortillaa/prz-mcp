@@ -129,8 +129,22 @@ def test_query_row_limits(numeros):
     assert len(default["rows"]) == 100 and default["truncated"]
     capped = numeros.query("SELECT * FROM range(5000)", limit=5000)
     assert len(capped["rows"]) == 1000 and capped["truncated"]
+    exact = numeros.query("SELECT * FROM range(1000)", limit=1000)
+    assert len(exact["rows"]) == 1000 and not exact["truncated"]
     small = numeros.query("SELECT * FROM numeros")
     assert len(small["rows"]) == 10 and not small["truncated"]
+
+
+@pytest.mark.parametrize("limit", [0, -5])
+def test_query_rejects_limit_below_one(numeros, limit):
+    with pytest.raises(ValueError, match="limit debe ser al menos 1"):
+        numeros.query("SELECT 1", limit=limit)
+
+
+def test_connection_configuration_is_locked(numeros):
+    # Sin el guard: solo SET lock_configuration=true da este error.
+    with pytest.raises(duckdb.Error, match="configuration has been locked"):
+        numeros._con.execute("SET enable_external_access=true")
 
 
 def test_query_times_out_and_connection_still_works(numeros, monkeypatch):
