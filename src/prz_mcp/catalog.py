@@ -85,7 +85,9 @@ class Catalog:
 
     def query(self, sql: str, limit: int = DEFAULT_QUERY_ROWS) -> dict[str, Any]:
         check_select(sql)
-        limit = max(1, min(int(limit), MAX_QUERY_ROWS))
+        if int(limit) < 1:
+            raise ValueError("limit debe ser al menos 1.")
+        limit = min(int(limit), MAX_QUERY_ROWS)
         timer = threading.Timer(QUERY_TIMEOUT_SECONDS, self._con.interrupt)
         timer.start()
         try:

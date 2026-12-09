@@ -9,6 +9,7 @@ import anyio
 import pytest
 from mcp import ClientSession, StdioServerParameters
 from mcp.client.stdio import stdio_client
+from test_catalog import REJECTED
 
 ROOT = Path(__file__).resolve().parents[1]
 
@@ -61,16 +62,14 @@ async def _run_queries(data_dir: Path):
         async with ClientSession(read, write) as session:
             await session.initialize()
             total = await session.call_tool("query", {"sql": "SELECT sum(doble) AS total FROM numeros"})
-            rejected = [
-                await session.call_tool("query", {"sql": sql})
-                for sql in ("DROP VIEW numeros", "SELECT 1; DROP VIEW numeros", "COPY numeros TO 'x.csv'")
-            ]
+            rejected = [await session.call_tool("query", {"sql": sql}) for sql in REJECTED]
+            zero = await session.call_tool("query", {"sql": "SELECT 1", "limit": 0})
             after = await session.call_tool("query", {"sql": "SELECT count(*) AS n FROM numeros"})
-            return total, rejected, after
+            return total, rejected, zero, after
 
 
 def test_query_over_stdio(data_dir):
-    total, rejected, after = anyio.run(_run_queries, data_dir)
+    total, rejected, zero, after = anyio.run(_run_queries, data_dir)
 
     assert not total.is_error
     assert json.loads(total.content[0].text) == {"columns": ["total"], "rows": [[110]], "truncated": False}
@@ -78,5 +77,9 @@ def test_query_over_stdio(data_dir):
     for result in rejected:
         assert result.is_error
         assert "Solo se admite una consulta SELECT" in result.content[0].text
+
+    assert len(rejected) == 8
+    assert zero.is_error
+    assert "limit debe ser al menos 1" in zero.content[0].text
 
     assert json.loads(after.content[0].text)["rows"] == [[10]]
