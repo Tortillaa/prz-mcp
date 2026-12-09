@@ -54,3 +54,29 @@ def test_server_exposes_tools_over_stdio(data_dir):
 
     assert unknown.is_error
     assert "Tabla desconocida" in unknown.content[0].text
+
+
+async def _run_queries(data_dir: Path):
+    async with stdio_client(_params(data_dir)) as (read, write):
+        async with ClientSession(read, write) as session:
+            await session.initialize()
+            total = await session.call_tool("query", {"sql": "SELECT sum(doble) AS total FROM numeros"})
+            rejected = [
+                await session.call_tool("query", {"sql": sql})
+                for sql in ("DROP VIEW numeros", "SELECT 1; DROP VIEW numeros", "COPY numeros TO 'x.csv'")
+            ]
+            after = await session.call_tool("query", {"sql": "SELECT count(*) AS n FROM numeros"})
+            return total, rejected, after
+
+
+def test_query_over_stdio(data_dir):
+    total, rejected, after = anyio.run(_run_queries, data_dir)
+
+    assert not total.is_error
+    assert json.loads(total.content[0].text) == {"columns": ["total"], "rows": [[110]], "truncated": False}
+
+    for result in rejected:
+        assert result.is_error
+        assert "Solo se admite una consulta SELECT" in result.content[0].text
+
+    assert json.loads(after.content[0].text)["rows"] == [[10]]

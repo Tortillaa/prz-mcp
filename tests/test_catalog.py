@@ -56,3 +56,85 @@ def test_table_name_is_not_interpreted_as_sql(data_dir):
 def test_missing_directory_fails_clearly(tmp_path):
     with pytest.raises(ValueError, match="no existe"):
         Catalog(tmp_path / "nada")
+
+
+# --- query ---
+
+REJECTED = [
+    "DROP VIEW numeros",
+    "INSERT INTO numeros VALUES (1, 2)",
+    "ATTACH 'otra.db'",
+    "COPY numeros TO 'x.csv'",
+    "SET threads=1",
+    "PRAGMA version",
+    "CREATE TABLE y AS SELECT 1",
+    "SELECT 1; DROP VIEW numeros",
+]
+
+
+@pytest.fixture
+def numeros(tmp_path):
+    """Carpeta con la tabla numeros (id 1..10, doble = 2 * id)."""
+    data = tmp_path / "datos"
+    data.mkdir()
+    duckdb.execute(
+        f"COPY (SELECT i AS id, i * 2 AS doble FROM range(1, 11) t(i)) "
+        f"TO '{(data / 'numeros.parquet').as_posix()}' (FORMAT parquet)"
+    )
+    return Catalog(data)
+
+
+def test_query_returns_columns_rows_and_truncated(numeros):
+    assert numeros.query("SELECT sum(doble) AS total FROM numeros") == {
+        "columns": ["total"],
+        "rows": [[110]],
+        "truncated": False,
+    }
+
+
+def test_query_accepts_with_and_from_first(numeros):
+    assert numeros.query("WITH x AS (SELECT * FROM numeros) SELECT count(*) FROM x")["rows"] == [[10]]
+    assert len(numeros.query("FROM numeros LIMIT 1")["rows"]) == 1
+
+
+@pytest.mark.parametrize("sql", REJECTED)
+def test_query_rejects_anything_but_one_select(numeros, sql):
+    with pytest.raises(ValueError, match="Solo se admite una consulta SELECT"):
+        numeros.query(sql)
+    assert numeros.query("SELECT count(*) FROM numeros")["rows"] == [[10]]
+
+
+def test_query_cannot_read_outside_data_dir(numeros, tmp_path):
+    secret = tmp_path / "fuera" / "secreto.txt"
+    secret.parent.mkdir()
+    secret.write_text("secreto", encoding="utf-8")
+    with pytest.raises(ValueError, match="Permission Error"):
+        numeros.query(f"SELECT content FROM read_text('{secret.as_posix()}')")
+    with pytest.raises(ValueError, match="Permission Error"):
+        numeros.query("SELECT * FROM read_csv('https://example.com/a.csv')")
+    with pytest.raises(ValueError):
+        numeros.query("SET enable_external_access=true")
+
+
+def test_query_cannot_read_sibling_dir_sharing_prefix(numeros, tmp_path):
+    sibling = tmp_path / "datos2"
+    sibling.mkdir()
+    (sibling / "x.csv").write_text("a\n1\n", encoding="utf-8")
+    with pytest.raises(ValueError, match="Permission Error"):
+        numeros.query(f"SELECT * FROM read_csv('{(sibling / 'x.csv').as_posix()}')")
+
+
+def test_query_row_limits(numeros):
+    default = numeros.query("SELECT * FROM range(5000)")
+    assert len(default["rows"]) == 100 and default["truncated"]
+    capped = numeros.query("SELECT * FROM range(5000)", limit=5000)
+    assert len(capped["rows"]) == 1000 and capped["truncated"]
+    small = numeros.query("SELECT * FROM numeros")
+    assert len(small["rows"]) == 10 and not small["truncated"]
+
+
+def test_query_times_out_and_connection_still_works(numeros, monkeypatch):
+    monkeypatch.setattr("prz_mcp.catalog.QUERY_TIMEOUT_SECONDS", 0.5)
+    with pytest.raises(ValueError, match="tiempo máximo"):
+        numeros.query("SELECT count(*) FROM range(10000000000)")
+    assert numeros.query("SELECT count(*) FROM numeros")["rows"] == [[10]]

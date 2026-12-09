@@ -6,10 +6,13 @@ a partir de texto que llega del cliente, así que no hay inyección por nombre d
 
 from __future__ import annotations
 
+import threading
 from pathlib import Path
 from typing import Any
 
 import duckdb
+
+from .guard import check_select
 
 READERS = {
     ".parquet": "read_parquet",
@@ -18,6 +21,10 @@ READERS = {
 
 MAX_SAMPLE_ROWS = 20
 DEFAULT_SAMPLE_ROWS = 5
+
+DEFAULT_QUERY_ROWS = 100
+MAX_QUERY_ROWS = 1000
+QUERY_TIMEOUT_SECONDS = 10
 
 
 def _quote_identifier(name: str) -> str:
@@ -48,6 +55,12 @@ class Catalog:
                 f"SELECT * FROM {reader}({_quote_literal(path.as_posix())})"
             )
 
+        # Bloquea la conexión: ni un SELECT válido puede leer fuera de la carpeta, ir a la red
+        # ni volver a cambiar la configuración.
+        self._con.execute("SET allowed_directories=[?]", [self.data_dir.as_posix() + "/"])
+        self._con.execute("SET enable_external_access=false")
+        self._con.execute("SET lock_configuration=true")
+
     def table_names(self) -> list[str]:
         return list(self._files)
 
@@ -69,6 +82,26 @@ class Catalog:
         cursor = self._con.execute(f"SELECT * FROM {_quote_identifier(name)} LIMIT ?", [limit])
         columns = [desc[0] for desc in cursor.description]
         return [dict(zip(columns, _jsonable(row))) for row in cursor.fetchall()]
+
+    def query(self, sql: str, limit: int = DEFAULT_QUERY_ROWS) -> dict[str, Any]:
+        check_select(sql)
+        limit = max(1, min(int(limit), MAX_QUERY_ROWS))
+        timer = threading.Timer(QUERY_TIMEOUT_SECONDS, self._con.interrupt)
+        timer.start()
+        try:
+            cursor = self._con.execute(sql)
+            rows = cursor.fetchmany(limit + 1)
+        except duckdb.InterruptException as exc:
+            raise ValueError(f"La consulta superó el tiempo máximo de {QUERY_TIMEOUT_SECONDS} s.") from exc
+        except duckdb.Error as exc:
+            raise ValueError(str(exc)) from exc
+        finally:
+            timer.cancel()
+        return {
+            "columns": [desc[0] for desc in cursor.description],
+            "rows": [_jsonable(row) for row in rows[:limit]],
+            "truncated": len(rows) > limit,
+        }
 
     def _check_table(self, name: str) -> None:
         if name not in self._files:

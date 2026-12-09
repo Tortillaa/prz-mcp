@@ -70,6 +70,15 @@ def sample_rows(table: str, limit: int = 5) -> list[dict[str, Any]]:
     return _user_errors(lambda: get_catalog().sample_rows(table, limit))
 
 
+@mcp.tool()
+def query(sql: str, limit: int = 100) -> dict[str, Any]:
+    """Ejecuta una única consulta SELECT de solo lectura sobre las tablas (máximo 1000 filas, 10 s).
+
+    Devuelve {"columns", "rows", "truncated"}; truncated indica que había más filas que `limit`.
+    """
+    return _user_errors(lambda: get_catalog().query(sql, limit))
+
+
 def main() -> None:
     mcp.run()
 
