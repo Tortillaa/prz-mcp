@@ -1,0 +1,62 @@
+{
+  "baseBranch": "main",
+  "protectedBranches": [
+    "main"
+  ],
+  "verify": [
+    "if not exist .venv\\Scripts\\python.exe (python -m venv .venv && .venv\\Scripts\\python -m pip install -q -e \".[dev]\")",
+    ".venv\\Scripts\\python -m pytest -q"
+  ],
+  "verifyTimeoutMinutes": 20,
+  "maxWorkers": 4,
+  "merge": {
+    "humanRisk": [
+      "high"
+    ],
+    "humanLabels": [
+      "auth",
+      "payments",
+      "pricing",
+      "schema",
+      "ops",
+      "money",
+      "needs-human"
+    ],
+    "humanPaths": [
+      "src/**/guard*.py",
+      "src/**/*sql*.py",
+      "pyproject.toml",
+      ".claude/**"
+    ],
+    "maxLines": 400
+  },
+  "review": {
+    "lenses": [
+      "qa",
+      "security",
+      "code",
+      "ops"
+    ],
+    "light": [
+      "qa",
+      "code"
+    ]
+  },
+  "ui": {
+    "paths": [
+      "**/*.html",
+      "**/*.css",
+      "**/*.scss",
+      "**/*.jsx",
+      "**/*.tsx",
+      "**/*.vue",
+      "**/*.svelte"
+    ]
+  },
+  "agents": {},
+  "github": {
+    "remote": "origin",
+    "pushBase": false,
+    "draft": true
+  }
+}
