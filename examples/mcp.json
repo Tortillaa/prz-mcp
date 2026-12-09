@@ -1,0 +1,10 @@
+{
+  "mcpServers": {
+    "prz-mcp": {
+      "command": "RUTA/AL/PROYECTO/.venv/Scripts/prz-mcp.exe",
+      "env": {
+        "PRZ_MCP_DATA_DIR": "RUTA/AL/PROYECTO/examples/data"
+      }
+    }
+  }
+}
