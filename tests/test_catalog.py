@@ -1,4 +1,5 @@
 import threading
+from datetime import datetime, timezone
 
 import duckdb
 import pytest
@@ -189,3 +190,26 @@ def test_query_out_of_memory_and_connection_still_works(tmp_path, monkeypatch):
     with pytest.raises(ValueError, match="memoria.*20MB"):
         catalog.query("SELECT list(i) FROM range(50000000) t(i)")
     assert catalog.query("SELECT 1 AS x")["rows"] == [[1]]
+
+
+# --- TIMESTAMPTZ (necesita tzdata en Windows) ---
+
+UTC_10 = datetime(2019, 1, 1, 10, tzinfo=timezone.utc)
+
+
+@pytest.fixture
+def eventos(tmp_path):
+    (tmp_path / "eventos.csv").write_text("id,ts\n1,2019-01-01 10:00:00+00\n", encoding="utf-8")
+    return Catalog(tmp_path)
+
+
+def test_sample_rows_reads_timestamptz(eventos):
+    ts = eventos.sample_rows("eventos")[0]["ts"]
+    assert isinstance(ts, str)
+    assert datetime.fromisoformat(ts) == UTC_10
+
+
+def test_query_reads_timestamptz(eventos):
+    ts = eventos.query("SELECT ts FROM eventos")["rows"][0][0]
+    assert isinstance(ts, str)
+    assert datetime.fromisoformat(ts) == UTC_10
