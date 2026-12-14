@@ -1,4 +1,4 @@
-# prz-mcp
+<p><picture><source media="(prefers-color-scheme: dark)" srcset=".github/assets/header-dark.svg"><img src=".github/assets/header-light.svg" width="100%" alt="Aitor Pérez — prz-mcp · Python · DuckDB · MCP · Claude Code"></picture></p>
 
 Servidor [MCP](https://modelcontextprotocol.io) de solo lectura para consultar ficheros Parquet y CSV locales desde agentes de IA, como Claude Code.
 
