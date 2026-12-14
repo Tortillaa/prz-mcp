@@ -62,7 +62,7 @@ Los datos de Bicing son de «[Uso del servicio Bicing](https://opendata-ajuntame
 ## Notas
 
 - El servidor nunca escribe en los datos: las tablas son vistas sobre los ficheros.
-- `query` solo admite una sentencia SELECT, sin acceso a ficheros fuera de la carpeta de datos ni a la red. Devuelve 100 filas por defecto (máximo 1000) y corta la consulta a los 10 s.
+- `query` solo admite una sentencia SELECT, sin acceso a ficheros fuera de la carpeta de datos ni a la red. Devuelve 100 filas por defecto (máximo 1000), corta la consulta a los 10 s y la limita a 1 GB de memoria.
 - El transporte stdio usa stdout, así que los mensajes de diagnóstico van a stderr.
 - Los datos reales no se suben al repo: `examples/data/` está en `.gitignore`.
 

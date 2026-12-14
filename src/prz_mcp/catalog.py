@@ -25,6 +25,7 @@ DEFAULT_SAMPLE_ROWS = 5
 DEFAULT_QUERY_ROWS = 100
 MAX_QUERY_ROWS = 1000
 QUERY_TIMEOUT_SECONDS = 10
+MEMORY_LIMIT = "1GB"
 
 
 def _quote_identifier(name: str) -> str:
@@ -59,6 +60,7 @@ class Catalog:
         # ni volver a cambiar la configuración.
         self._con.execute("SET allowed_directories=[?]", [self.data_dir.as_posix() + "/"])
         self._con.execute("SET enable_external_access=false")
+        self._con.execute(f"SET memory_limit={_quote_literal(MEMORY_LIMIT)}")
         self._con.execute("SET lock_configuration=true")
 
     def table_names(self) -> list[str]:
@@ -100,6 +102,8 @@ class Catalog:
                 columns = [desc[0] for desc in cur.description]
             except duckdb.InterruptException as exc:
                 raise ValueError(f"La consulta superó el tiempo máximo de {QUERY_TIMEOUT_SECONDS} s.") from exc
+            except duckdb.OutOfMemoryException as exc:
+                raise ValueError(f"La consulta superó la memoria máxima de {MEMORY_LIMIT}.") from exc
             except duckdb.Error as exc:
                 raise ValueError(str(exc)) from exc
             finally:

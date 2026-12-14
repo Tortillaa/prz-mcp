@@ -3,7 +3,7 @@ import threading
 import duckdb
 import pytest
 
-from prz_mcp.catalog import Catalog
+from prz_mcp.catalog import MEMORY_LIMIT, Catalog
 
 
 @pytest.fixture
@@ -172,3 +172,20 @@ def test_query_timeout_only_interrupts_its_own_call(numeros, monkeypatch):
         assert numeros.query("SELECT count(*) FROM numeros")["rows"] == [[10]]
     worker.join()
     assert len(errors) == 1 and "tiempo máximo" in errors[0]
+
+
+def test_query_memory_limit_is_set(numeros):
+    expected = duckdb.connect()
+    expected.execute(f"SET memory_limit='{MEMORY_LIMIT}'")
+    (want,) = expected.execute("SELECT current_setting('memory_limit')").fetchone()
+    assert numeros.query("SELECT current_setting('memory_limit') AS m")["rows"] == [[want]]
+    with pytest.raises(ValueError):
+        numeros.query("SET memory_limit='8GB'")
+
+
+def test_query_out_of_memory_and_connection_still_works(tmp_path, monkeypatch):
+    monkeypatch.setattr("prz_mcp.catalog.MEMORY_LIMIT", "20MB")
+    catalog = Catalog(tmp_path)
+    with pytest.raises(ValueError, match="memoria.*20MB"):
+        catalog.query("SELECT list(i) FROM range(50000000) t(i)")
+    assert catalog.query("SELECT 1 AS x")["rows"] == [[1]]
