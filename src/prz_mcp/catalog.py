@@ -66,41 +66,46 @@ class Catalog:
 
     def list_tables(self) -> list[dict[str, Any]]:
         result = []
-        for name in self._files:
-            (rows,) = self._con.execute(f"SELECT count(*) FROM {_quote_identifier(name)}").fetchone()
-            result.append({"name": name, "rows": rows})
+        with self._con.cursor() as cur:
+            for name in self._files:
+                (rows,) = cur.execute(f"SELECT count(*) FROM {_quote_identifier(name)}").fetchone()
+                result.append({"name": name, "rows": rows})
         return result
 
     def describe_table(self, name: str) -> list[dict[str, str]]:
         self._check_table(name)
-        rows = self._con.execute(f"DESCRIBE {_quote_identifier(name)}").fetchall()
+        with self._con.cursor() as cur:
+            rows = cur.execute(f"DESCRIBE {_quote_identifier(name)}").fetchall()
         return [{"column": col, "type": col_type} for col, col_type, *_ in rows]
 
     def sample_rows(self, name: str, limit: int = DEFAULT_SAMPLE_ROWS) -> list[dict[str, Any]]:
         self._check_table(name)
         limit = max(1, min(int(limit), MAX_SAMPLE_ROWS))
-        cursor = self._con.execute(f"SELECT * FROM {_quote_identifier(name)} LIMIT ?", [limit])
-        columns = [desc[0] for desc in cursor.description]
-        return [dict(zip(columns, _jsonable(row))) for row in cursor.fetchall()]
+        with self._con.cursor() as cur:
+            cur.execute(f"SELECT * FROM {_quote_identifier(name)} LIMIT ?", [limit])
+            columns = [desc[0] for desc in cur.description]
+            return [dict(zip(columns, _jsonable(row))) for row in cur.fetchall()]
 
     def query(self, sql: str, limit: int = DEFAULT_QUERY_ROWS) -> dict[str, Any]:
         check_select(sql)
         if int(limit) < 1:
             raise ValueError("limit debe ser al menos 1.")
         limit = min(int(limit), MAX_QUERY_ROWS)
-        timer = threading.Timer(QUERY_TIMEOUT_SECONDS, self._con.interrupt)
-        timer.start()
-        try:
-            cursor = self._con.execute(sql)
-            rows = cursor.fetchmany(limit + 1)
-        except duckdb.InterruptException as exc:
-            raise ValueError(f"La consulta superó el tiempo máximo de {QUERY_TIMEOUT_SECONDS} s.") from exc
-        except duckdb.Error as exc:
-            raise ValueError(str(exc)) from exc
-        finally:
-            timer.cancel()
+        with self._con.cursor() as cur:
+            timer = threading.Timer(QUERY_TIMEOUT_SECONDS, cur.interrupt)
+            timer.start()
+            try:
+                cur.execute(sql)
+                rows = cur.fetchmany(limit + 1)
+                columns = [desc[0] for desc in cur.description]
+            except duckdb.InterruptException as exc:
+                raise ValueError(f"La consulta superó el tiempo máximo de {QUERY_TIMEOUT_SECONDS} s.") from exc
+            except duckdb.Error as exc:
+                raise ValueError(str(exc)) from exc
+            finally:
+                timer.cancel()
         return {
-            "columns": [desc[0] for desc in cursor.description],
+            "columns": columns,
             "rows": [_jsonable(row) for row in rows[:limit]],
             "truncated": len(rows) > limit,
         }

@@ -1,3 +1,5 @@
+import threading
+
 import duckdb
 import pytest
 
@@ -152,3 +154,21 @@ def test_query_times_out_and_connection_still_works(numeros, monkeypatch):
     with pytest.raises(ValueError, match="tiempo máximo"):
         numeros.query("SELECT count(*) FROM range(10000000000)")
     assert numeros.query("SELECT count(*) FROM numeros")["rows"] == [[10]]
+
+
+def test_query_timeout_only_interrupts_its_own_call(numeros, monkeypatch):
+    monkeypatch.setattr("prz_mcp.catalog.QUERY_TIMEOUT_SECONDS", 0.5)
+    errors = []
+
+    def slow():
+        try:
+            numeros.query("SELECT count(*) FROM range(10000000000)")
+        except ValueError as exc:
+            errors.append(str(exc))
+
+    worker = threading.Thread(target=slow)
+    worker.start()
+    while worker.is_alive():
+        assert numeros.query("SELECT count(*) FROM numeros")["rows"] == [[10]]
+    worker.join()
+    assert len(errors) == 1 and "tiempo máximo" in errors[0]
