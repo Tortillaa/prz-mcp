@@ -12,6 +12,7 @@ license = "MIT"
 dependencies = [
     "mcp>=2,<3",
     "duckdb>=1.1",
+    "tzdata",
 ]
 
 [project.optional-dependencies]
