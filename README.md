@@ -1,71 +1,71 @@
 <p><picture><source media="(prefers-color-scheme: dark)" srcset=".github/assets/header-dark.svg"><img src=".github/assets/header-light.svg" width="100%" alt="Aitor Pérez — prz-mcp · Python · DuckDB · MCP · Claude Code"></picture></p>
 
-Servidor [MCP](https://modelcontextprotocol.io) de solo lectura para consultar ficheros Parquet y CSV locales desde agentes de IA, como Claude Code.
+A read-only [MCP](https://modelcontextprotocol.io) server that lets AI agents such as Claude Code query local Parquet and CSV files.
 
-> Estado: **fase 2** (catálogo, herramientas de exploración y consultas SQL de solo lectura).
+> Status: **phase 2** (catalogue, exploration tools and read-only SQL queries).
 
-## Qué expone
+## What it exposes
 
-| Herramienta | Para qué sirve |
+| Tool | What it does |
 | --- | --- |
-| `list_tables` | Tablas disponibles con su número de filas. |
-| `describe_table` | Columnas y tipos de una tabla. |
-| `sample_rows` | Unas pocas filas de ejemplo (máximo 20). |
-| `query` | Una consulta SQL de solo lectura; devuelve `columns`, `rows` y `truncated` (si había más filas que el límite). |
+| `list_tables` | Lists the available tables and their row counts. |
+| `describe_table` | Shows a table's columns and types. |
+| `sample_rows` | Returns a handful of sample rows (20 at most). |
+| `query` | Runs a read-only SQL query and returns `columns`, `rows` and `truncated` (whether there were more rows than the limit). |
 
-Cada fichero `.parquet` o `.csv` de la carpeta de datos se convierte en una tabla con el nombre del fichero.
+Every `.parquet` or `.csv` file in the data folder becomes a table named after the file.
 
-## Puesta en marcha
+## Getting started
 
-Requiere Python 3.11 o superior.
+Requires Python 3.11 or later.
 
 ```bash
 python -m venv .venv
-.venv\Scripts\activate          # en Linux/macOS: source .venv/bin/activate
+.venv\Scripts\activate          # on Linux/macOS: source .venv/bin/activate
 pip install -e ".[dev]"
-python examples/make_sample.py  # genera datos de ejemplo ficticios
-python examples/download_bicing.py  # opcional: descarga el CSV real de Bicing (enero de 2019)
+python examples/make_sample.py  # generates made-up sample data
+python examples/download_bicing.py  # optional: downloads the real Bicing CSV (January 2019)
 pytest
 ```
 
-## Conectarlo a Claude Code
+## Connecting it to Claude Code
 
-Copia `examples/mcp.json` a la configuración de MCP de tu proyecto (o adáptalo a tus rutas) y revisa que `command` apunte al ejecutable de tu `.venv` y que `PRZ_MCP_DATA_DIR` apunte a tu carpeta de datos.
+Copy `examples/mcp.json` into your project's MCP configuration (or adapt it to your paths). Make sure `command` points to the executable in your `.venv` and `PRZ_MCP_DATA_DIR` to your data folder.
 
-Después, en Claude Code, pregunta algo como *"¿Cuántas facturas hay por proveedor?"*. El agente llamará primero a `list_tables` y `describe_table` y luego escribirá la consulta.
+Then ask Claude Code something like *"How many invoices are there per supplier?"*. The agent will call `list_tables` and `describe_table` first, then write the query itself.
 
-## Ejemplo con datos reales: Bicing
+## A real-world example: Bicing
 
 <!-- demo: docs/demo.gif -->
 
-`python examples/download_bicing.py` descarga a `examples/data/` el CSV de uso de Bicing de enero de 2019 (comprueba su SHA-256) y el servidor lo expone como la tabla `bicing_uso_2019_01`. En sesiones reales de Claude Code solo con prz-mcp, el agente llamó a `list_tables` y `describe_table` y después a `query` con SQL escrito por él. Respuestas, comprobadas aparte con DuckDB:
+Bicing is Barcelona's public bike-sharing service. `python examples/download_bicing.py` downloads its usage CSV for January 2019 into `examples/data/` (and verifies its SHA-256), and the server exposes it as the `bicing_uso_2019_01` table. In real Claude Code sessions with nothing but prz-mcp, the agent called `list_tables` and `describe_table`, then `query` with SQL it had written on its own. These are its answers, checked separately with DuckDB:
 
-| Pregunta | Respuesta del agente |
+| Question | The agent's answer |
 | --- | --- |
-| ¿A qué hora del día se usan más las bicis? | A las 18 h (502 bicis de media). El lunes es el día con más uso (280) y el domingo el que menos (141). |
-| ¿Cuál fue el pico y qué % fue eléctrico? | 940 bicis el 15/01/2019 a las 08:50; el 1,15 % eran eléctricas. |
-| ¿Están completos los datos? | No: faltan 873 de 8928 lecturas (hay un 90,2 %), casi todas en un hueco del 8 al 11 de enero. |
+| What time of day are the bikes used most? | At 18:00 (502 bikes on average). Monday is the busiest day (280) and Sunday the quietest (141). |
+| When was the peak, and what share of the bikes were electric? | 940 bikes on 15 January 2019 at 08:50; 1.15% were electric. |
+| Is the data complete? | No: 873 of 8,928 readings are missing (90.2% are there), almost all of them in a gap from 8 to 11 January. |
 
-## Seguridad
+## Security
 
-El guard de `query` rechaza lo que no sea una lectura. Así lo ve el agente:
+The guard on `query` rejects anything that isn't a read. This is what the agent sees:
 
-| Intento | Respuesta del servidor |
+| Attempt | Server response |
 | --- | --- |
-| `DROP VIEW facturas` | `Solo se admite una consulta SELECT.` |
+| `DROP VIEW facturas` | `Solo se admite una consulta SELECT.` (only SELECT queries are allowed) |
 | `SELECT * FROM read_text('C:/Windows/win.ini')` | `Permission Error: Cannot access file "C:/Windows/win.ini" - file system operations are disabled by configuration` |
 
-## Datos y licencia
+## Data and licensing
 
-Los datos de Bicing son de «[Uso del servicio Bicing](https://opendata-ajuntament.barcelona.cat/data/es/dataset/us-del-servei-bicing)», Ajuntament de Barcelona, Open Data BCN, con licencia CC BY 4.0. No están en el repo: se descargan con el script.
+The Bicing data comes from "[Uso del servicio Bicing](https://opendata-ajuntament.barcelona.cat/data/es/dataset/us-del-servei-bicing)", published by Ajuntament de Barcelona on Open Data BCN under CC BY 4.0. It isn't stored in the repo; the script downloads it.
 
-## Notas
+## Notes
 
-- El servidor nunca escribe en los datos: las tablas son vistas sobre los ficheros.
-- `query` solo admite una sentencia SELECT, sin acceso a ficheros fuera de la carpeta de datos ni a la red. Devuelve 100 filas por defecto (máximo 1000), corta la consulta a los 10 s y la limita a 1 GB de memoria.
-- El transporte stdio usa stdout, así que los mensajes de diagnóstico van a stderr.
-- Los datos reales no se suben al repo: `examples/data/` está en `.gitignore`.
+- The server never writes to your data: tables are views over the files.
+- `query` accepts a single SELECT statement, with no network access and no access to files outside the data folder. It returns 100 rows by default (1,000 at most), stops after 10 s and is capped at 1 GB of memory.
+- The stdio transport uses stdout, so diagnostic messages go to stderr.
+- Real data never goes into the repo: `examples/data/` is in `.gitignore`.
 
-## Licencia
+## License
 
 MIT
