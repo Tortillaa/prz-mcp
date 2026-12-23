@@ -43,7 +43,7 @@ Bicing is Barcelona's public bike-sharing service. `python examples/download_bic
 | Question | The agent's answer |
 | --- | --- |
 | What time of day are the bikes used most? | At 18:00 (502 bikes on average). Monday is the busiest day (280) and Sunday the quietest (141). |
-| When was the peak, and what share of the bikes were electric? | 940 bikes on 15 January 2019 at 08:50; 1.15% were electric. |
+| When was the peak, and what share of usage was electric? | 940 bikes on 15 January 2019 at 08:50. Over the whole month, 1.15% of the bikes in use were electric. |
 | Is the data complete? | No: 873 of 8,928 readings are missing (90.2% are there), almost all of them in a gap from 8 to 11 January. |
 
 ## Security
