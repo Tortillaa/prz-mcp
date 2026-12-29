@@ -68,4 +68,4 @@ The Bicing data comes from "[Uso del servicio Bicing](https://opendata-ajuntamen
 
 ## License
 
-MIT
+[MIT](LICENSE)
